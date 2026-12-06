@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SYS.OSINT // THE MISSING</title>
+<style>
+    /* Базовые настройки */
+    body {
+        margin: 0;
+        padding: 0;
+        background: #000;
+        color: #0f0; /* Классический хакерский зеленый */
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        font-family: 'Courier New', Courier, monospace;
+    }
+
+    /* Фон с матрицей (цифрами) */
+    canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 0;
+        opacity: 0.15; /* Делаем фон тусклым */
+    }
+
+    /* Сетка на весь экран (как в интерфейсах OSINT) */
+    .grid-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-image: 
+            linear-gradient(rgba(0, 255, 0, 0.05) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(0, 255, 0, 0.05) 1px, transparent 1px);
+        background-size: 30px 30px;
+        z-index: 1;
+        pointer-events: none;
+    }
+
+    /* Уголки прицела */
+    .corner {
+        position: absolute;
+        width: 40px;
+        height: 40px;
+        border: 2px solid #0f0;
+        z-index: 2;
+    }
+    .top-left { top: 20px; left: 20px; border-right: none; border-bottom: none; }
+    .top-right { top: 20px; right: 20px; border-left: none; border-bottom: none; }
+    .bottom-left { bottom: 20px; left: 20px; border-right: none; border-top: none; }
+    .bottom-right { bottom: 20px; right: 20px; border-left: none; border-top: none; }
+
+    /* Центральный контент */
+    .content {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        background: rgba(0, 0, 0, 0.7); /* Затемнение под текстом */
+        padding: 30px;
+        border: 1px solid rgba(0, 255, 0, 0.3);
+        box-shadow: 0 0 20px rgba(0, 255, 0, 0.1);
+    }
+
+    /* Главный заголовок */
+    .main-text {
+        font-size: 50px;
+        font-weight: bold;
+        letter-spacing: 4px;
+        color: #fff;
+        text-shadow: 0 0 10px #0f0, 0 0 20px #0f0;
+        margin: 0;
+        text-transform: uppercase;
+        position: relative;
+    }
+
+    /* Подзаголовок OSINT */
+    .osint-tag {
+        font-size: 18px;
+        letter-spacing: 8px;
+        margin-top: 10px;
+        color: #0f0;
+        border-bottom: 1px solid #0f0;
+        padding-bottom: 5px;
+    }
+
+    /* Лупа */
+    .magnifier {
+        position: absolute;
+        top: -30px;
+        right: -50px;
+        width: 60px;
+        height: 60px;
+        border: 3px solid #0f0;
+        border-radius: 50%;
+        box-shadow: 0 0 15px #0f0;
+    }
+    .magnifier::after {
+        content: '';
+        position: absolute;
+        bottom: -25px;
+        right: -15px;
+        width: 8px;
+        height: 40px;
+        background: #0f0;
+        transform: rotate(-45deg);
+        border-radius: 5px;
+        box-shadow: 0 0 10px #0f0;
+    }
+
+    /* Папка */
+    .folder {
+        position: absolute;
+        top: -10px;
+        left: -80px;
+        width: 90px;
+        height: 60px;
+        border: 2px solid #0f0;
+        background: rgba(0, 255, 0, 0.1);
+    }
+    .folder::before {
+        content: '';
+        position: absolute;
+        top: -12px;
+        left: 10px;
+        width: 40px;
+        height: 12px;
+        border: 2px solid #0f0;
+        border-bottom: none;
+        background: rgba(0, 255, 0, 0.1);
+    }
+
+    /* Подпись внизу */
+    .footer-credit {
+        position: absolute;
+        bottom: 30px;
+        width: 100%;
+        text-align: center;
+        z-index: 3;
+        color: #0f0;
+        font-size: 12px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        text-shadow: 0 0 5px #0f0;
+        animation: blink 3s infinite alternate;
+    }
+
+    .footer-credit a {
+        color: #fff;
+        text-decoration: none;
+        font-weight: bold;
+        transition: all 0.3s;
+    }
+
+    .footer-credit a:hover {
+        color: #000;
+        background: #0f0;
+        padding: 2px 5px;
+    }
+
+    @keyframes blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+    }
+
+    /* Бегущая строка сверху для антуража */
+    .ticker {
+        position: absolute;
+        top: 80px;
+        width: 100%;
+        overflow: hidden;
+        white-space: nowrap;
+        z-index: 2;
+        color: rgba(0, 255, 0, 0.5);
+        font-size: 12px;
+        text-transform: uppercase;
+    }
+    .ticker span {
+        display: inline-block;
+        animation: marquee 15s linear infinite;
+    }
+    @keyframes marquee {
+        0% { transform: translateX(100%); }
+        100% { transform: translateX(-100%); }
+    }
+
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+<div class="grid-overlay"></div>
+
+<!-- Уголки прицела -->
+<div class="corner top-left"></div>
+<div class="corner top-right"></div>
+<div class="corner bottom-left"></div>
+<div class="corner bottom-right"></div>
+
+<!-- Бегущая строка -->
+<div class="ticker">
+    <span>Внимание: Сбор данных... | Обнаружен объект... | Сканирование завершено... | Загрузка профиля: The Missing</span>
+</div>
+
+<div class="content">
+    <div class="folder"></div>
+    <div class="main-text">
+        The Missing
+        <div class="magnifier"></div>
+    </div>
+    <div class="osint-tag">OPEN SOURCE INTELLIGENCE</div>
+</div>
+
+<div class="footer-credit">
+    Связь: <a href="https://t.me/mozhevuk" target="_blank">@mozhevuk</a><br>
+    <span style="font-size: 10px; margin-top: 5px; display: inline-block;">owner тгк</span>
+</div>
+
+<script>
+    // Фоновый дождь из цифр (Матрица)
+    const canvas = document.getElementById('matrix');
+    const ctx = canvas.getContext('2d');
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const symbols = "0123456789ABCDEF".split('');
+    const fontSize = 14;
+    const columns = canvas.width / fontSize;
+    const drops = [];
+
+    for (let x = 0; x < columns; x++) {
+        drops[x] = 1;
+    }
+
+    function drawMatrix() {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.fillStyle = '#0f0'; // Зеленые символы
+        ctx.font = fontSize + 'px monospace';
+
+        for (let i = 0; i < drops.length; i++) {
+            const text = symbols[Math.floor(Math.random() * symbols.length)];
+            ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+            if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                drops[i] = 0;
+            }
+            drops[i]++;
+        }
+    }
+    
+    setInterval(drawMatrix, 50);
+
+    window.addEventListener('resize', () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    });
+</script>
+</body>
+</html>
